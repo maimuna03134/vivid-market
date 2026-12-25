@@ -2,17 +2,43 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Icon from "@/components/ui/Icon";
 import { registerSchema } from "@/lib/auth";
 import { toast } from "@/lib/toast";
+import { useAuth } from "@/components/auth/AuthContext";
+import { auth } from "@/lib/firebase";
+import { firebaseErrorMessage } from "@/lib/firebaseErrors";
+import api from "@/lib/api";
 
 const inputClass =
     "w-full h-12 pl-10 pr-4 bg-surface-container-lowest border rounded-lg outline-none transition-all focus:ring-2 focus:ring-primary-container/20 focus:border-primary-container";
 const fieldClass = (hasError) => `${inputClass} ${hasError ? "border-error" : "border-outline-variant"}`;
 
+const ROLES = [
+    {
+        value: "customer",
+        icon: "shopping_bag",
+        title: "Customer",
+        subtitle: "Shop & Buy",
+        description: "Browse products, place orders and track your deliveries.",
+        color: "text-primary bg-primary-fixed"
+    },
+    {
+        value: "seller",
+        icon: "storefront",
+        title: "Seller",
+        subtitle: "Sell Products",
+        description: "List products, manage orders and grow your own store.",
+        color: "text-tertiary bg-tertiary-fixed"
+    }
+];
+
 export default function RegisterForm() {
+    const router = useRouter();
+    const { registerWithEmail } = useAuth();
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirm, setShowConfirm] = useState(false);
 
@@ -37,41 +63,62 @@ export default function RegisterForm() {
     const role = watch("role");
 
     async function onSubmit(data) {
-        await new Promise((resolve) => setTimeout(resolve, 500));
-        // TODO (backend): POST /api/auth/register, then log the user in and redirect by role
-        toast.info("Registration isn't connected to the backend yet");
+        try {
+            await registerWithEmail(data.email, data.password, data.fullName);
+        } catch (err) {
+            toast.error(firebaseErrorMessage(err));
+            return;
+        }
+
+        try {
+            await api.post("/user", { name: data.fullName, role: data.role });
+        } catch {
+            // api.js already shows a toast for this
+        }
+
+        await auth.signOut();
+        toast.success("Account created! Please log in.");
+        router.push(`/login?role=${data.role}`);
     }
 
     return (
-        <div className="w-full max-w-[400px] py-stack-lg">
+        <div className="w-full max-w-[560px] py-stack-lg">
             <div className="mb-stack-lg">
                 <h1 className="text-headline-lg text-on-surface mb-1">Create Account</h1>
                 <p className="text-on-surface-variant text-body-md">Join our vibrant ecosystem of creators and shoppers.</p>
             </div>
 
             <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-stack-md">
-                {/* Role toggle */}
-                <div className="bg-surface-container p-1 rounded-lg flex items-center mb-stack-lg">
-                    <button
-                        type="button"
-                        onClick={() => setValue("role", "customer")}
-                        className={`flex-1 py-2 text-center rounded-md text-label-md transition-all duration-200 ${role === "customer"
-                                ? "bg-surface-container-lowest text-on-surface shadow-sm"
-                                : "text-on-surface-variant hover:text-on-surface"
-                            }`}
-                    >
-                        Customer
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setValue("role", "seller")}
-                        className={`flex-1 py-2 text-center rounded-md text-label-md transition-all duration-200 ${role === "seller"
-                                ? "bg-surface-container-lowest text-on-surface shadow-sm"
-                                : "text-on-surface-variant hover:text-on-surface"
-                            }`}
-                    >
-                        Seller
-                    </button>
+                {/* Role selection cards */}
+                <div className="space-y-1.5">
+                    <label className="block text-label-md text-on-surface-variant">Select Role</label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-stack-sm">
+                        {ROLES.map((r) => {
+                            const selected = role === r.value;
+                            return (
+                                <button
+                                    key={r.value}
+                                    type="button"
+                                    onClick={() => setValue("role", r.value)}
+                                    aria-pressed={selected}
+                                    className={`relative text-left p-stack-sm rounded-lg border-2 transition-all ${selected ? "border-primary bg-primary-fixed/20" : "border-outline-variant hover:border-primary-container"
+                                        }`}
+                                >
+                                    {selected && (
+                                        <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-primary flex items-center justify-center">
+                                            <Icon name="check" className="text-white text-[14px]" />
+                                        </span>
+                                    )}
+                                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center mb-2 ${r.color}`}>
+                                        <Icon name={r.icon} className="text-[18px]" />
+                                    </div>
+                                    <p className="font-bold text-body-sm text-on-surface">{r.title}</p>
+                                    <p className="text-[11px] font-semibold text-primary mb-1">{r.subtitle}</p>
+                                    <p className="text-[11px] text-on-surface-variant leading-snug">{r.description}</p>
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
 
                 <div className="space-y-1.5">
@@ -181,34 +228,6 @@ export default function RegisterForm() {
                 >
                     {isSubmitting ? "Creating account..." : "Create Account"}
                 </button>
-
-                <div className="relative py-stack-md">
-                    <div className="absolute inset-0 flex items-center">
-                        <div className="w-full border-t border-outline-variant" />
-                    </div>
-                    <div className="relative flex justify-center text-body-sm">
-                        <span className="bg-background px-4 text-on-surface-variant">Or register with</span>
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-stack-md">
-                    <button
-                        type="button"
-                        onClick={() => toast.info("Google sign-up is coming soon")}
-                        className="flex items-center justify-center gap-2 h-12 border border-outline-variant rounded-lg hover:bg-surface-container-low transition-colors active:scale-[0.98]"
-                    >
-                        <Icon name="public" className="text-[18px]" />
-                        <span className="text-label-md">Google</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => toast.info("GitHub sign-up is coming soon")}
-                        className="flex items-center justify-center gap-2 h-12 border border-outline-variant rounded-lg hover:bg-surface-container-low transition-colors active:scale-[0.98]"
-                    >
-                        <Icon name="code" className="text-[18px]" />
-                        <span className="text-label-md">GitHub</span>
-                    </button>
-                </div>
 
                 <p className="text-center mt-stack-lg text-body-sm text-on-surface-variant">
                     Already have an account?{" "}

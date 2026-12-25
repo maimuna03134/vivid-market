@@ -2,17 +2,35 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Icon from "@/components/ui/Icon";
 import { loginSchema } from "@/lib/auth";
 import { toast } from "@/lib/toast";
+import { useAuth } from "@/components/auth/AuthContext";
+import { firebaseErrorMessage } from "@/lib/firebaseErrors";
+import api from "@/lib/api";
 
 const inputClass =
   "w-full h-12 pl-10 pr-4 bg-surface border rounded-lg outline-none transition-all focus:ring-2 focus:ring-primary-container/20 focus:border-primary";
 const fieldClass = (hasError) => `${inputClass} ${hasError ? "border-error" : "border-outline-variant"}`;
 
+const ROLE_REDIRECT = {
+  customer: "/",
+  seller: "/seller/dashboard",
+  admin: "/admin/dashboard"
+};
+
+const ROLE_LABEL = { customer: "Customer", seller: "Seller", admin: "Admin" };
+
 export default function LoginForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { loginWithEmail } = useAuth();
+  // just a hint shown before login; the real redirect uses the role stored in the database
+  const hintRole = ROLE_REDIRECT[searchParams.get("role")] ? searchParams.get("role") : "customer";
+
   const [showPassword, setShowPassword] = useState(false);
 
   const {
@@ -25,9 +43,24 @@ export default function LoginForm() {
   });
 
   async function onSubmit(data) {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    // TODO (backend): POST /api/auth/login, set the JWT cookie, then redirect by role
-    toast.info("Login isn't connected to the backend yet");
+    let user;
+    try {
+      user = await loginWithEmail(data.email, data.password);
+    } catch (err) {
+      toast.error(firebaseErrorMessage(err));
+      return;
+    }
+
+    let finalRole = "customer";
+    try {
+      const res = await api.get(`/user/role/${encodeURIComponent(user.email)}`);
+      if (ROLE_REDIRECT[res.data.role]) finalRole = res.data.role;
+    } catch {
+      // role fetch failed; api.js already showed a toast, default to customer
+    }
+
+    toast.success(`Logged in as ${ROLE_LABEL[finalRole]}`);
+    router.push(ROLE_REDIRECT[finalRole]);
   }
 
   return (
@@ -37,6 +70,10 @@ export default function LoginForm() {
         <p className="text-body-md text-on-surface-variant">
           Please enter your details to login to your account.
         </p>
+        <span className="inline-flex items-center gap-1.5 mt-stack-sm bg-primary-fixed text-primary text-label-md font-bold px-3 py-1 rounded-full">
+          <Icon name="person" className="text-[16px]" />
+          Signing in as {ROLE_LABEL[hintRole]}
+        </span>
       </header>
 
       <div className="bg-surface-container-lowest p-stack-lg border border-outline-variant rounded-lg shadow-sm">
@@ -113,31 +150,6 @@ export default function LoginForm() {
             {!isSubmitting && <Icon name="arrow_forward" />}
           </button>
         </form>
-
-        <div className="relative my-stack-lg flex items-center">
-          <div className="flex-grow border-t border-outline-variant" />
-          <span className="flex-shrink mx-4 text-label-md text-on-surface-variant uppercase">Or continue with</span>
-          <div className="flex-grow border-t border-outline-variant" />
-        </div>
-
-        <div className="grid grid-cols-2 gap-stack-md">
-          <button
-            type="button"
-            onClick={() => toast.info("Google sign-in is coming soon")}
-            className="flex items-center justify-center h-12 border border-outline-variant rounded-lg hover:bg-surface-container transition-colors"
-          >
-            <Icon name="public" className="mr-2 text-[20px]" />
-            <span className="text-label-md">Google</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => toast.info("Facebook sign-in is coming soon")}
-            className="flex items-center justify-center h-12 border border-outline-variant rounded-lg hover:bg-surface-container transition-colors"
-          >
-            <Icon name="group" className="mr-2 text-[20px]" />
-            <span className="text-label-md">Facebook</span>
-          </button>
-        </div>
       </div>
 
       <footer className="mt-stack-lg text-center">
@@ -148,16 +160,6 @@ export default function LoginForm() {
           </Link>
         </p>
       </footer>
-
-      <div className="mt-auto pt-stack-lg flex justify-center gap-stack-md">
-        <Link href="#" className="text-body-sm text-on-surface-variant hover:text-secondary">
-          Privacy Policy
-        </Link>
-        <span className="text-on-surface-variant text-body-sm">•</span>
-        <Link href="#" className="text-body-sm text-on-surface-variant hover:text-secondary">
-          Terms of Service
-        </Link>
-      </div>
     </div>
   );
 }
