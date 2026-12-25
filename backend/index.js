@@ -11,6 +11,8 @@ const port = process.env.PORT || 5000;
 app.use(cors());
 app.use(express.json());
 
+app.use("/", require("./src/routes/userRoutes"));
+
 app.get("/", (req, res) => {
     res.send("Vivid Market server is running");
 });
