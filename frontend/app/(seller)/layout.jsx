@@ -1,6 +1,10 @@
 import SellerShell from "@/components/seller/layout/SellerShell";
+import ProtectedRoute from "@/components/auth/ProtectedRoute";
 
-// seller sidebar + topbar wrapper
 export default function SellerLayout({ children }) {
-  return <SellerShell>{children}</SellerShell>;
+  return (
+    <ProtectedRoute allowedRoles={["seller"]}>
+      <SellerShell>{children}</SellerShell>
+    </ProtectedRoute>
+  );
 }

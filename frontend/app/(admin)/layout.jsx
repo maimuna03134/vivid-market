@@ -1,6 +1,10 @@
 import AdminShell from "@/components/admin/layout/AdminShell";
+import ProtectedRoute from "@/components/auth/ProtectedRoute";
 
-// admin sidebar + topbar wrapper
 export default function AdminLayout({ children }) {
-  return <AdminShell>{children}</AdminShell>;
+  return (
+    <ProtectedRoute allowedRoles={["admin"]}>
+      <AdminShell>{children}</AdminShell>
+    </ProtectedRoute>
+  );
 }
