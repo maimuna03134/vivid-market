@@ -2,7 +2,6 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 
-// initializes Firebase Admin once when the server starts
 require("./src/config/firebaseAdmin");
 
 const app = express();
@@ -12,6 +11,7 @@ app.use(cors());
 app.use(express.json());
 
 app.use("/", require("./src/routes/userRoutes"));
+app.use("/", require("./src/routes/productRoutes"));
 
 app.get("/", (req, res) => {
     res.send("Vivid Market server is running");
