@@ -5,7 +5,7 @@ import ProductSort from "@/components/customer/products/ProductSort";
 import ProductListCard from "@/components/customer/products/ProductListCard";
 import Pagination from "@/components/customer/products/Pagination";
 import { parseFilters } from "@/lib/customer/productQuery";
-import { getProducts } from "@/lib/customer/products";
+// import { getProducts } from "@/lib/customer/products";
 import { categoryOptions } from "@/constants/customer/products";
 
 export const metadata = { title: "Products | Vivid Market" };

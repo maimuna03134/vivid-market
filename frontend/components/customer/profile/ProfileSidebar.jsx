@@ -3,6 +3,8 @@
 import Link from "next/link";
 import Icon from "@/components/ui/Icon";
 import { toast } from "@/lib/toast";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/components/auth/AuthContext";
 
 const menu = [
     { key: "info", label: "Profile Info", icon: "person", href: "#profile-info" },
@@ -12,6 +14,15 @@ const menu = [
 ];
 
 export default function ProfileSidebar({ profile, active, onAvatarChange }) {
+
+    const router = useRouter();
+    const { logOut } = useAuth();
+
+    async function handleLogout() {
+        await logOut();
+        router.push("/login");
+    }
+
     function handlePick(e) {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -76,7 +87,7 @@ export default function ProfileSidebar({ profile, active, onAvatarChange }) {
                     <li>
                         <button
                             type="button"
-                            onClick={() => toast.info("Login/logout will be enabled once accounts are connected")}
+                            onClick={handleLogout}
                             className="w-full flex items-center gap-stack-md px-stack-lg py-4 text-error hover:bg-error/5 transition-colors"
                         >
                             <Icon name="logout" />

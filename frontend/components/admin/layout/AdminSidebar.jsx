@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Icon from "@/components/ui/Icon";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/components/auth/AuthContext";
 
 const navItems = [
   { label: "Dashboard", icon: "dashboard", href: "/admin/dashboard" },
@@ -15,6 +17,14 @@ const navItems = [
 
 export default function AdminSidebar({ profile, open, onClose }) {
   const pathname = usePathname();
+
+  const router = useRouter();
+  const { logOut } = useAuth();
+
+  async function handleLogout() {
+    await logOut();
+    router.push("/login");
+  }
 
   return (
     <>
@@ -67,6 +77,15 @@ export default function AdminSidebar({ profile, open, onClose }) {
             <p className="text-surface-container-lowest font-bold text-sm truncate">{profile.name}</p>
             <p className="text-secondary-fixed-dim text-xs truncate">{profile.tier}</p>
           </div>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="w-full flex items-center gap-stack-md px-stack-lg py-4 text-error hover:bg-error/5 transition-colors"
+          >
+            <Icon name="logout" />
+            <span className="text-label-md">Logout</span>
+          </button>
         </div>
       </aside>
     </>

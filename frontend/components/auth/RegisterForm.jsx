@@ -38,9 +38,10 @@ const ROLES = [
 
 export default function RegisterForm() {
     const router = useRouter();
-    const { registerWithEmail } = useAuth();
+    const { registerWithEmail, loginWithGoogle, loginWithFacebook } = useAuth();
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirm, setShowConfirm] = useState(false);
+    const [socialLoading, setSocialLoading] = useState(null); // "google" | "facebook" | null
 
     const {
         register,
@@ -79,6 +80,20 @@ export default function RegisterForm() {
         await auth.signOut();
         toast.success("Account created! Please log in.");
         router.push(`/login?role=${data.role}`);
+    }
+
+    async function handleSocial(provider) {
+        setSocialLoading(provider);
+        try {
+            if (provider === "google") await loginWithGoogle(role);
+            else await loginWithFacebook(role);
+            toast.success("Account created!");
+            router.push(role === "seller" ? "/seller/dashboard" : "/");
+        } catch (err) {
+            toast.error(firebaseErrorMessage(err));
+        } finally {
+            setSocialLoading(null);
+        }
     }
 
     return (
@@ -228,6 +243,36 @@ export default function RegisterForm() {
                 >
                     {isSubmitting ? "Creating account..." : "Create Account"}
                 </button>
+
+                <div className="relative py-stack-md">
+                    <div className="absolute inset-0 flex items-center">
+                        <div className="w-full border-t border-outline-variant" />
+                    </div>
+                    <div className="relative flex justify-center text-body-sm">
+                        <span className="bg-background px-4 text-on-surface-variant">Or register with</span>
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-stack-md">
+                    <button
+                        type="button"
+                        onClick={() => handleSocial("google")}
+                        disabled={!!socialLoading}
+                        className="flex items-center justify-center gap-2 h-12 border border-outline-variant rounded-lg hover:bg-surface-container-low transition-colors active:scale-[0.98] disabled:opacity-60"
+                    >
+                        <Icon name="public" className="text-[18px]" />
+                        <span className="text-label-md">{socialLoading === "google" ? "Connecting..." : "Google"}</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => handleSocial("facebook")}
+                        disabled={!!socialLoading}
+                        className="flex items-center justify-center gap-2 h-12 border border-outline-variant rounded-lg hover:bg-surface-container-low transition-colors active:scale-[0.98] disabled:opacity-60"
+                    >
+                        <Icon name="group" className="text-[18px]" />
+                        <span className="text-label-md">{socialLoading === "facebook" ? "Connecting..." : "Facebook"}</span>
+                    </button>
+                </div>
 
                 <p className="text-center mt-stack-lg text-body-sm text-on-surface-variant">
                     Already have an account?{" "}

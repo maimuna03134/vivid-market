@@ -5,10 +5,12 @@ import {
     onAuthStateChanged,
     createUserWithEmailAndPassword,
     signInWithEmailAndPassword,
+    signInWithPopup,
     signOut,
     updateProfile
 } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import { googleProvider, facebookProvider } from "@/lib/firebaseProviders";
 import api from "@/lib/api";
 
 const AuthContext = createContext(null);
@@ -42,6 +44,15 @@ export function AuthProvider({ children }) {
         return unsubscribe;
     }, []);
 
+    // Saves/updates the user in MongoDB. Call this right after any sign-in method.
+    async function syncUser(name, role) {
+        try {
+            await api.post("/user", { name, role });
+        } catch {
+            // api.js already shows a toast for this
+        }
+    }
+
     async function registerWithEmail(email, password, name) {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
         if (name) await updateProfile(cred.user, { displayName: name });
@@ -53,11 +64,35 @@ export function AuthProvider({ children }) {
         return cred.user;
     }
 
+    // role is only used the first time this account signs in (new accounts default to "customer")
+    async function loginWithGoogle(role = "customer") {
+        const cred = await signInWithPopup(auth, googleProvider);
+        await syncUser(cred.user.displayName, role);
+        return cred.user;
+    }
+
+    async function loginWithFacebook(role = "customer") {
+        const cred = await signInWithPopup(auth, facebookProvider);
+        await syncUser(cred.user.displayName, role);
+        return cred.user;
+    }
+
     function logOut() {
         return signOut(auth);
     }
 
-    const value = { user, loading, role, roleLoading, registerWithEmail, loginWithEmail, logOut };
+    const value = {
+        user,
+        loading,
+        role,
+        roleLoading,
+        registerWithEmail,
+        loginWithEmail,
+        loginWithGoogle,
+        loginWithFacebook,
+        syncUser,
+        logOut
+    };
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

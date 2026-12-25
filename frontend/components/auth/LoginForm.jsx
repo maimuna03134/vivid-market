@@ -16,22 +16,18 @@ const inputClass =
   "w-full h-12 pl-10 pr-4 bg-surface border rounded-lg outline-none transition-all focus:ring-2 focus:ring-primary-container/20 focus:border-primary";
 const fieldClass = (hasError) => `${inputClass} ${hasError ? "border-error" : "border-outline-variant"}`;
 
-const ROLE_REDIRECT = {
-  customer: "/",
-  seller: "/seller/dashboard",
-  admin: "/admin/dashboard"
-};
-
+const ROLE_REDIRECT = { customer: "/", seller: "/seller/dashboard", admin: "/admin/dashboard" };
 const ROLE_LABEL = { customer: "Customer", seller: "Seller", admin: "Admin" };
 
 export default function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { loginWithEmail } = useAuth();
+  const { loginWithEmail, loginWithGoogle, loginWithFacebook } = useAuth();
   // just a hint shown before login; the real redirect uses the role stored in the database
   const hintRole = ROLE_REDIRECT[searchParams.get("role")] ? searchParams.get("role") : "customer";
 
   const [showPassword, setShowPassword] = useState(false);
+  const [socialLoading, setSocialLoading] = useState(null); // "google" | "facebook" | null
 
   const {
     register,
@@ -42,6 +38,19 @@ export default function LoginForm() {
     defaultValues: { email: "", password: "", remember: false }
   });
 
+  // after any successful sign-in, look up the real role and redirect
+  async function redirectByRole(email) {
+    let finalRole = "customer";
+    try {
+      const res = await api.get(`/user/role/${encodeURIComponent(email)}`);
+      if (ROLE_REDIRECT[res.data.role]) finalRole = res.data.role;
+    } catch {
+      // role fetch failed; api.js already showed a toast, default to customer
+    }
+    toast.success(`Logged in as ${ROLE_LABEL[finalRole]}`);
+    router.push(ROLE_REDIRECT[finalRole]);
+  }
+
   async function onSubmit(data) {
     let user;
     try {
@@ -50,17 +59,31 @@ export default function LoginForm() {
       toast.error(firebaseErrorMessage(err));
       return;
     }
+    await redirectByRole(user.email);
+  }
 
-    let finalRole = "customer";
+  async function handleGoogle() {
+    setSocialLoading("google");
     try {
-      const res = await api.get(`/user/role/${encodeURIComponent(user.email)}`);
-      if (ROLE_REDIRECT[res.data.role]) finalRole = res.data.role;
-    } catch {
-      // role fetch failed; api.js already showed a toast, default to customer
+      const user = await loginWithGoogle(hintRole);
+      await redirectByRole(user.email);
+    } catch (err) {
+      toast.error(firebaseErrorMessage(err));
+    } finally {
+      setSocialLoading(null);
     }
+  }
 
-    toast.success(`Logged in as ${ROLE_LABEL[finalRole]}`);
-    router.push(ROLE_REDIRECT[finalRole]);
+  async function handleFacebook() {
+    setSocialLoading("facebook");
+    try {
+      const user = await loginWithFacebook(hintRole);
+      await redirectByRole(user.email);
+    } catch (err) {
+      toast.error(firebaseErrorMessage(err));
+    } finally {
+      setSocialLoading(null);
+    }
   }
 
   return (
@@ -150,6 +173,33 @@ export default function LoginForm() {
             {!isSubmitting && <Icon name="arrow_forward" />}
           </button>
         </form>
+
+        <div className="relative my-stack-lg flex items-center">
+          <div className="flex-grow border-t border-outline-variant" />
+          <span className="flex-shrink mx-4 text-label-md text-on-surface-variant uppercase">Or continue with</span>
+          <div className="flex-grow border-t border-outline-variant" />
+        </div>
+
+        <div className="grid grid-cols-2 gap-stack-md">
+          <button
+            type="button"
+            onClick={handleGoogle}
+            disabled={!!socialLoading}
+            className="flex items-center justify-center h-12 border border-outline-variant rounded-lg hover:bg-surface-container transition-colors disabled:opacity-60"
+          >
+            <Icon name="public" className="mr-2 text-[20px]" />
+            <span className="text-label-md">{socialLoading === "google" ? "Connecting..." : "Google"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleFacebook}
+            disabled={!!socialLoading}
+            className="flex items-center justify-center h-12 border border-outline-variant rounded-lg hover:bg-surface-container transition-colors disabled:opacity-60"
+          >
+            <Icon name="group" className="mr-2 text-[20px]" />
+            <span className="text-label-md">{socialLoading === "facebook" ? "Connecting..." : "Facebook"}</span>
+          </button>
+        </div>
       </div>
 
       <footer className="mt-stack-lg text-center">

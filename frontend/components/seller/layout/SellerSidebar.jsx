@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Icon from "@/components/ui/Icon";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/components/auth/AuthContext";
 
 const navItems = [
   { label: "Dashboard", icon: "dashboard", href: "/seller/dashboard" },
@@ -14,6 +16,14 @@ const navItems = [
 
 export default function SellerSidebar({ profile, open, onClose }) {
   const pathname = usePathname();
+
+  const router = useRouter();
+  const { logOut } = useAuth();
+
+  async function handleLogout() {
+    await logOut();
+    router.push("/login");
+  }
 
   return (
     <>
@@ -70,7 +80,20 @@ export default function SellerSidebar({ profile, open, onClose }) {
             <div className="min-w-0">
               <p className="text-on-primary text-label-md truncate">{profile.name}</p>
               <p className="text-on-secondary opacity-60 text-[10px] truncate">{profile.tier}</p>
+
+              
             </div>
+            <div >
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full flex items-center gap-stack-md px-stack-lg py-4 text-error hover:bg-error/5 transition-colors"
+              >
+                <Icon name="logout" />
+                <span className="text-label-md">Logout</span>
+              </button>
+</div>
+            
           </div>
         </Link>
       </aside>
