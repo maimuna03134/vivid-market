@@ -53,6 +53,16 @@ export function AuthProvider({ children }) {
         }
     }
 
+    // read the role again after the user is saved, so a new seller is not treated as a customer
+    async function refreshRole(email) {
+        try {
+            const res = await api.get(`/user/role/${encodeURIComponent(email)}`);
+            setRole(res.data.role || "customer");
+        } catch {
+            // api.js already shows a toast for this
+        }
+    }
+
     async function registerWithEmail(email, password, name) {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
         if (name) await updateProfile(cred.user, { displayName: name });
@@ -68,12 +78,14 @@ export function AuthProvider({ children }) {
     async function loginWithGoogle(role = "customer") {
         const cred = await signInWithPopup(auth, googleProvider);
         await syncUser(cred.user.displayName, role);
+        await refreshRole(cred.user.email);
         return cred.user;
     }
 
     async function loginWithFacebook(role = "customer") {
         const cred = await signInWithPopup(auth, facebookProvider);
         await syncUser(cred.user.displayName, role);
+        await refreshRole(cred.user.email);
         return cred.user;
     }
 
