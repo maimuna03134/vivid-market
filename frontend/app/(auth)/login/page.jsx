@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import LoginForm from "@/components/auth/LoginForm";
 
 export const metadata = { title: "Login | Vivid Market" };
@@ -17,7 +18,9 @@ export default function LoginPage() {
       </div>
 
       <div className="flex-1 flex items-center justify-center p-margin-mobile md:p-margin-desktop bg-background">
-        <LoginForm />
+        <Suspense>
+          <LoginForm />
+        </Suspense>
       </div>
     </div>
   );

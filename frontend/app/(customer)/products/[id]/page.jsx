@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
-import ProductGallery from "@/components/customer/ProductGallery";
-import ProductInfo from "@/components/customer/ProductInfo";
-import ProductTabs from "@/components/customer/ProductTabs";
-import RecommendedProducts from "@/components/customer/RecommendedProducts";
-import { getProductById, getRecommended } from "@/lib/ProductDetails";
+import ProductGallery from "@/components/customer/product-details/ProductGallery";
+import ProductInfo from "@/components/customer/product-details/ProductInfo";
+import ProductTabs from "@/components/customer/product-details/ProductTabs";
+import RecommendedProducts from "@/components/customer/product-details/RecommendedProducts";
+import { getProductById, getRecommended } from "@/lib/customer/productDetails";
 
 // Next.js 16: params is a Promise
 export async function generateMetadata({ params }) {
