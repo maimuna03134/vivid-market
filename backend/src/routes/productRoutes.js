@@ -3,7 +3,7 @@ const router = express.Router();
 const { ObjectId } = require("mongodb");
 const { getDB } = require("../config/db");
 const { verifyFBToken } = require("../middleware/verifyFBToken");
-const { verifyAdmin } = require("../middleware/verifyRole");
+const { verifyAdmin, verifySeller } = require("../middleware/verifyRole");
 const { checkDemoUser } = require("../middleware/checkDemoUser");
 
 // GET /products — public storefront listing (only approved products), with filters
@@ -99,7 +99,7 @@ router.get("/products/:id", async (req, res) => {
 });
 
 // POST /products — a seller creates or re-submits a product
-router.post("/products", verifyFBToken, checkDemoUser, async (req, res) => {
+router.post("/products", verifyFBToken, verifySeller, checkDemoUser, async (req, res) => {
     try {
         const db = await getDB();
         const productData = req.body;
@@ -125,7 +125,7 @@ router.post("/products", verifyFBToken, checkDemoUser, async (req, res) => {
 });
 
 // PATCH /products/:id — a seller updates their own product (resubmits for approval)
-router.patch("/products/:id", verifyFBToken, checkDemoUser, async (req, res) => {
+router.patch("/products/:id", verifyFBToken, verifySeller, checkDemoUser, async (req, res) => {
     try {
         const db = await getDB();
         const id = req.params.id;
@@ -138,6 +138,11 @@ router.patch("/products/:id", verifyFBToken, checkDemoUser, async (req, res) => 
         const update = { ...req.body, updatedAt: new Date().toISOString() };
         delete update._id;
         delete update.sellerEmail; // ownership can never be changed via this route
+        delete update.rating;
+        delete update.reviews;
+        delete update.createdAt;
+        // a seller can never approve their own product: every edit is a draft or waits for the admin
+        update.status = req.body.status === "draft" ? "draft" : "pending";
 
         const result = await db.collection("products").updateOne({ _id: new ObjectId(id) }, { $set: update });
         res.send(result);
@@ -148,7 +153,7 @@ router.patch("/products/:id", verifyFBToken, checkDemoUser, async (req, res) => 
 });
 
 // DELETE /products/:id — a seller deletes their own product
-router.delete("/products/:id", verifyFBToken, checkDemoUser, async (req, res) => {
+router.delete("/products/:id", verifyFBToken, verifySeller, checkDemoUser, async (req, res) => {
     try {
         const db = await getDB();
         const id = req.params.id;
